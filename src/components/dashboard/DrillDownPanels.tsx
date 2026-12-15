@@ -8,6 +8,7 @@ import {
   usePPMDrill,
   useAllPPMDrill,
   usePPMOperations,
+  useSoftServicesDrill,
   useServiceDesk,
   useSiteDrill,
   useDashboardKPIs,
@@ -939,82 +940,147 @@ export function TicketDrillPanel() {
 export function PPMDrillPanel() {
   const { filters, slideOver } = useDashboard();
   const r = slideOver.data as any;
+  const isSoftServices = slideOver.type === 'drill_soft_services';
 
   const { data: ppmOps } = usePPMOperations(filters);
-  const categoriesList = useMemo(() => (ppmOps?.ppm?.by_category || []).map((c: any) => c.category), [ppmOps]);
+  const ppmCategoriesList = useMemo(() => (ppmOps?.ppm?.by_category || []).map((c: any) => c.category), [ppmOps]);
 
-  const initCategory = r?.category || (r?.type === 'category' ? r.value : null) || categoriesList[0] || null;
+  const initCategory = r?.category || (r?.type === 'category' ? r.value : null) || null;
   const initStatus = r?.status || (r?.type === 'status' ? r.value : null);
 
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(initCategory);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(
+    isSoftServices ? initCategory : (initCategory || ppmCategoriesList[0] || null)
+  );
   const [selectedStatus, setSelectedStatus] = useState<string | null>(initStatus);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (r?.category || (r?.type === 'category' && r.value)) {
       setSelectedCategory(r?.category || r.value);
-    } else if (!selectedCategory && categoriesList.length > 0) {
-      setSelectedCategory(categoriesList[0]);
+    } else if (!isSoftServices && !selectedCategory && ppmCategoriesList.length > 0) {
+      setSelectedCategory(ppmCategoriesList[0]);
     }
     if (r?.status || (r?.type === 'status' && r.value)) {
       setSelectedStatus(r?.status || r.value);
+    } else if (r && !r?.status && !(r?.type === 'status')) {
+      // when opened without status (e.g. compliance card), keep current selection reset to null
+      // no-op
     }
-  }, [r, categoriesList]);
+  }, [r, ppmCategoriesList, isSoftServices]);
 
-  const { data: i, isPending: a, dataUpdatedAt: o, refetch: s, isFetching: l } = usePPMDrill(filters, selectedCategory);
+  // Reset state when panel mode changes
+  useEffect(() => {
+    if (isSoftServices) {
+      setSelectedCategory(initCategory);
+      setSelectedStatus(initStatus || null);
+    } else {
+      setSelectedCategory(initCategory || ppmCategoriesList[0] || null);
+      setSelectedStatus(initStatus || null);
+    }
+    setSearchQuery('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slideOver.type]);
+
+  const ppmQuery = usePPMDrill(filters, !isSoftServices ? selectedCategory : null);
+  const softQuery = useSoftServicesDrill(
+    filters,
+    { category: selectedCategory || undefined },
+    isSoftServices
+  );
+
+  const i = isSoftServices ? softQuery.data : ppmQuery.data;
+  const a = isSoftServices ? softQuery.isPending : ppmQuery.isPending;
+  const o = isSoftServices ? softQuery.dataUpdatedAt : ppmQuery.dataUpdatedAt;
+  const s = isSoftServices ? softQuery.refetch : ppmQuery.refetch;
+  const l = isSoftServices ? softQuery.isFetching : ppmQuery.isFetching;
   const u = o ? new Date(o) : null;
 
-  const allRecords = i?.records ?? [];
+  const allRecords = (i?.records ?? []) as any[];
+
+  const softCategoriesList = useMemo(() => {
+    if (!isSoftServices) return [] as string[];
+    const fromRecords = Array.from(
+      new Set(
+        allRecords
+          .map((rec: any) => (rec.category || rec.checklist || rec.service_name || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return fromRecords;
+  }, [allRecords, isSoftServices]);
+
+  const categoriesList = isSoftServices ? softCategoriesList : ppmCategoriesList;
+
+  const normalizeStatus = (status: any) => {
+    const st = String(status || 'pending').toLowerCase().trim();
+    if (st === 'complete' || st === 'completed') return 'completed';
+    if (st === 'missed' || st === 'overdue') return 'overdue';
+    if (st === 'pending' || st === '') return 'pending';
+    return st;
+  };
+
   const filteredRecords = useMemo(() => {
     return allRecords.filter((rec: any) => {
       if (selectedStatus) {
-        const st = (rec.status || 'pending').toLowerCase();
+        const st = normalizeStatus(rec.status);
         if (selectedStatus === 'completed' && st !== 'completed') return false;
         if (selectedStatus === 'pending' && st !== 'pending') return false;
-        if (selectedStatus === 'overdue' && !['overdue', 'missed'].includes(st)) return false;
+        if (selectedStatus === 'overdue' && st !== 'overdue') return false;
+      }
+      if (selectedCategory && isSoftServices) {
+        const cat = (rec.category || rec.checklist || rec.service_name || '').trim();
+        if (cat !== selectedCategory) return false;
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matches =
-          (rec.asset_name || '').toLowerCase().includes(q) ||
+          (rec.asset_name || rec.service_name || '').toLowerCase().includes(q) ||
           (rec.asset_number || '').toLowerCase().includes(q) ||
           (rec.category || '').toLowerCase().includes(q) ||
+          (rec.checklist || '').toLowerCase().includes(q) ||
           (rec.location || '').toLowerCase().includes(q) ||
           (rec.site_name || '').toLowerCase().includes(q);
         if (!matches) return false;
       }
       return true;
     });
-  }, [allRecords, selectedStatus, searchQuery]);
+  }, [allRecords, selectedStatus, selectedCategory, searchQuery, isSoftServices]);
 
   const handleExport = () => {
     if (!allRecords.length) return;
     const p = allRecords.map((v: any) => ({
-      'Asset Number': v.asset_number || '—',
-      'Asset Name': v.asset_name || '—',
+      'Service / Asset': v.service_name || v.asset_name || '—',
+      'Identifier': v.asset_number || (v.soft_service_id ? `SS-${v.soft_service_id}` : '—'),
       'Category': v.category || selectedCategory || '—',
+      'Checklist': v.checklist || '—',
       'Location': v.location || '—',
-      'Status': (v.status || 'pending').toUpperCase(),
+      'Status': normalizeStatus(v.status).toUpperCase(),
       'Start Time': v.start_time ? new Date(v.start_time).toLocaleString() : '—',
       'End Time': v.end_time ? new Date(v.end_time).toLocaleString() : '—',
       'Site Name': v.site_name || '—',
     }));
     exportToXLSX({
-      summary: { total: i?.total ?? allRecords.length, completed: i?.completed ?? 0, category: selectedCategory || 'drill' },
-      sheets: [{ name: 'PPM Tasks', data: p }],
-      filename: `ppm_${(selectedCategory || 'drill').replace(/[^a-zA-Z0-9]/g, '_')}`,
+      summary: {
+        total: (i as any)?.total ?? allRecords.length,
+        completed: (i as any)?.completed ?? 0,
+        category: selectedCategory || (isSoftServices ? 'soft_services' : 'ppm'),
+      },
+      sheets: [{ name: isSoftServices ? 'Soft Services Tasks' : 'PPM Tasks', data: p }],
+      filename: `${isSoftServices ? 'soft_services' : 'ppm'}_${(selectedCategory || 'drill').replace(/[^a-zA-Z0-9]/g, '_')}`,
     });
   };
 
   if (a) return <Skeleton className="h-64" />;
 
-  const total = i?.total ?? allRecords.length;
-  const completed = i?.completed ?? allRecords.filter((rec: any) => rec.status === 'completed').length;
-  const pending = Math.max(0, total - completed);
-  const overdue = allRecords.filter((rec: any) => rec.status === 'overdue' || rec.status === 'missed').length;
+  const total = (i as any)?.total ?? allRecords.length;
+  const completed = (i as any)?.completed ?? allRecords.filter((rec: any) => normalizeStatus(rec.status) === 'completed').length;
+  const pending = (i as any)?.pending ?? allRecords.filter((rec: any) => normalizeStatus(rec.status) === 'pending').length;
+  const overdue = (i as any)?.overdue ?? allRecords.filter((rec: any) => normalizeStatus(rec.status) === 'overdue').length;
   const compliancePct = total > 0 ? (completed / total) * 100 : 0;
 
-  const d = selectedCategory ? `PPM Drill-down — ${selectedCategory}` : 'PPM Compliance & Operations Telemetry';
+  const d = isSoftServices
+    ? (selectedCategory ? `Soft Services Drill-down — ${selectedCategory}` : 'Soft Services Operations Telemetry')
+    : (selectedCategory ? `PPM Drill-down — ${selectedCategory}` : 'PPM Compliance & Operations Telemetry');
 
   return (
     <div>
@@ -1061,7 +1127,7 @@ export function PPMDrillPanel() {
 
       {/* Breakdown Section with Pie/Bar Switcher */}
       <StatusBreakdownSection
-        title="PPM Adherence & Task Status Breakdown"
+        title={isSoftServices ? 'Soft Services Adherence & Task Status Breakdown' : 'PPM Adherence & Task Status Breakdown'}
         icon={ClipboardCheck}
         score={compliancePct}
         scoreLabel="Compliance"
@@ -1074,14 +1140,39 @@ export function PPMDrillPanel() {
       />
 
       {/* Category Filter Pills */}
-      {categoriesList.length > 0 && (
+      {(categoriesList.length > 0 || isSoftServices) && (
         <div className="mb-4 p-3 rounded-lg border bg-card/60">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider">Select PPM Category:</span>
+            <span className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider">
+              {isSoftServices ? 'Select Soft Service Category:' : 'Select PPM Category:'}
+            </span>
+            {isSoftServices && selectedCategory && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="text-2xs text-primary hover:underline font-semibold"
+              >
+                Clear Filter
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5 max-h-[110px] overflow-y-auto">
+            {isSoftServices && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className={cn(
+                  'text-2xs px-2.5 py-1 rounded-full border transition-all',
+                  !selectedCategory ? 'bg-healthy text-white border-healthy font-semibold shadow-sm' : 'bg-muted/40 text-muted-foreground border-border hover:bg-muted'
+                )}
+              >
+                All Services ({(i as any)?.total ?? allRecords.length})
+              </button>
+            )}
             {categoriesList.map((cat: string) => {
-              const catStat = (ppmOps?.ppm?.by_category || []).find((c: any) => c.category === cat);
+              const catStat = !isSoftServices
+                ? (ppmOps?.ppm?.by_category || []).find((c: any) => c.category === cat)
+                : null;
               const countText = catStat ? ` (${catStat.total})` : '';
               return (
                 <button
@@ -1107,7 +1198,7 @@ export function PPMDrillPanel() {
       {/* Search Input & List Header */}
       <div className="flex items-center justify-between gap-3 mb-3">
         <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          PPM Task Checklist ({filteredRecords.length})
+          {isSoftServices ? 'Soft Service Tasks' : 'PPM Task Checklist'} ({filteredRecords.length})
         </h4>
         <div className="relative w-48 sm:w-60">
           <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
@@ -1122,38 +1213,44 @@ export function PPMDrillPanel() {
 
       {/* Task List */}
       <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-        {filteredRecords.map((p: any, v: number) => (
-          <div key={v} className="flex items-start justify-between p-3 border rounded-lg hover:bg-muted/30 transition-colors">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="text-xs font-mono font-bold text-muted-foreground">
-                  {p.asset_number ?? p.asset_name ?? '—'}
-                </span>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'text-2xs px-1 py-0',
-                    p.status === 'completed' && 'border-healthy text-healthy',
-                    p.status === 'missed' && 'border-critical text-critical',
-                    p.status === 'overdue' && 'border-critical text-critical',
-                    (p.status === 'pending' || !p.status) && 'border-warning text-warning'
-                  )}
-                >
-                  {p.status || 'pending'}
-                </Badge>
-              </div>
-              <div className="text-xs font-medium truncate text-foreground">{p.asset_name ?? p.category ?? '—'}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                {p.location} · {p.category} · {p.site_name || '—'}
-              </div>
-              <div className="text-2xs text-muted-foreground mt-0.5">
-                {p.start_time ? new Date(p.start_time).toLocaleString() : '—'}
+        {filteredRecords.map((p: any, v: number) => {
+          const st = normalizeStatus(p.status);
+          return (
+            <div key={p.id ?? v} className="flex items-start justify-between p-3 border rounded-lg hover:bg-muted/30 transition-colors">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className="text-xs font-mono font-bold text-muted-foreground">
+                    {p.asset_number ?? p.service_name ?? p.asset_name ?? '—'}
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-2xs px-1 py-0',
+                      st === 'completed' && 'border-healthy text-healthy',
+                      st === 'overdue' && 'border-critical text-critical',
+                      st === 'pending' && 'border-warning text-warning'
+                    )}
+                  >
+                    {st}
+                  </Badge>
+                </div>
+                <div className="text-xs font-medium truncate text-foreground">
+                  {p.service_name ?? p.asset_name ?? p.category ?? '—'}
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {p.location || '—'} · {p.category || p.checklist || '—'} · {p.site_name || '—'}
+                </div>
+                <div className="text-2xs text-muted-foreground mt-0.5">
+                  {p.start_time ? new Date(p.start_time).toLocaleString() : '—'}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         {!filteredRecords.length && (
-          <p className="text-sm text-muted-foreground text-center py-8">No PPM tasks found for this selection</p>
+          <p className="text-sm text-muted-foreground text-center py-8">
+            {isSoftServices ? 'No soft service tasks found for this selection' : 'No PPM tasks found for this selection'}
+          </p>
         )}
       </div>
     </div>

@@ -415,6 +415,33 @@ export interface PPMDrillResponse {
   records: PPMDrillRecord[];
 }
 
+// GET /api/v1/grouped_dashboard/soft_services_drill
+export interface SoftServiceDrillRecord {
+  id: number;
+  soft_service_id?: number;
+  service_name?: string;
+  asset_name?: string;
+  asset_number?: string;
+  checklist?: string;
+  category: string;
+  location: string;
+  status: string;
+  start_time: string;
+  end_time?: string | null;
+  site_name?: string;
+}
+
+export interface SoftServicesDrillResponse {
+  drill_type: 'soft_service';
+  filter_value: string;
+  status_filter?: string | null;
+  total: number;
+  completed: number;
+  pending?: number;
+  overdue?: number;
+  records: SoftServiceDrillRecord[];
+}
+
 // GET /api/v1/grouped_dashboard/visitors_detail
 export interface VisitorsDetailResponse {
   today: {

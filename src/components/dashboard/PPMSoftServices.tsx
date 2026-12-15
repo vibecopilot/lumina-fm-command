@@ -123,11 +123,14 @@ export function PPMSoftServices() {
 
   const rawPlannedVsAchieved = useMemo(() => {
     if (mode === 'soft_services') {
+      const total = Number(softServicesData?.total ?? 0);
+      const completed = Number(softServicesData?.completed ?? 0);
+      if (total === 0 && completed === 0) return [];
       return [
         {
-          category: 'DAILY CHECK SHEET - DG SET',
-          planned: softServicesData?.total ?? 60,
-          achieved: softServicesData?.completed ?? 0,
+          category: 'Soft Services',
+          planned: total,
+          achieved: completed,
         },
       ];
     }
@@ -147,14 +150,20 @@ export function PPMSoftServices() {
   const categoryComplianceList = useMemo(() => {
     let items =
       mode === 'soft_services'
-        ? [
-            {
-              name: 'DAILY CHECK SHEET - DG SET',
-              completed: Number(softServicesData?.completed ?? 0),
-              total: Number(softServicesData?.total ?? 60),
-              percentage: Number(softServicesData?.completion_percentage ?? 0),
-            },
-          ]
+        ? (() => {
+            const total = Number(softServicesData?.total ?? 0);
+            const completed = Number(softServicesData?.completed ?? 0);
+            const percentage = Number(softServicesData?.completion_percentage ?? (total > 0 ? (completed / total) * 100 : 0));
+            if (total === 0 && completed === 0) return [];
+            return [
+              {
+                name: 'Soft Services',
+                completed,
+                total,
+                percentage,
+              },
+            ];
+          })()
         : (ppmData?.by_category ?? []).map((cat) => ({
             name: cat.category,
             completed: Number(cat.completed || 0),

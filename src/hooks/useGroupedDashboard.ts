@@ -29,12 +29,13 @@ import {
   fetchServiceDesk,
   fetchPPMOperations,
   fetchPPMDrill,
+  fetchSoftServicesDrill,
   fetchWorkforce,
   fetchCompliance,
   fetchVisitorsDetail,
   fetchVisitorsDrill,
 } from '@/apis/groupedDashboard';
-import type { AssetDrillParams, WorkforceDrillParams, SiteDrillParams, PPMDrillParams, VisitorsDrillParams } from '@/apis/groupedDashboard';
+import type { AssetDrillParams, WorkforceDrillParams, SiteDrillParams, PPMDrillParams, SoftServicesDrillParams, VisitorsDrillParams } from '@/apis/groupedDashboard';
 
 function filtersToApiParams(
   filters: FilterState,
@@ -199,6 +200,23 @@ export function usePPMDrill(filters: FilterState, category: string | null) {
   return useQuery({
     queryKey: ['grouped_dashboard', 'ppm_drill', currentRole, filters.date_range, params],
     queryFn: () => fetchPPMDrill(params),
+    ...QUERY_DEFAULTS,
+    enabled,
+  });
+}
+
+export function useSoftServicesDrill(
+  filters: FilterState,
+  drillParams: { status?: string; category?: string } = {},
+  enabled: boolean = true,
+) {
+  const { currentRole } = useDashboard();
+  const params = filtersToApiParams(filters, mapRole(currentRole)) as SoftServicesDrillParams;
+  if (drillParams.status) params.status = drillParams.status;
+  if (drillParams.category) params.category = drillParams.category;
+  return useQuery({
+    queryKey: ['grouped_dashboard', 'soft_services_drill', currentRole, filters.date_range, params],
+    queryFn: () => fetchSoftServicesDrill(params),
     ...QUERY_DEFAULTS,
     enabled,
   });

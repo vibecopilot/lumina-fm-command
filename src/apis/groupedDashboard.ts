@@ -11,6 +11,7 @@ import {
   ServiceDeskResponse,
   PPMOperationsResponse,
   PPMDrillResponse,
+  SoftServicesDrillResponse,
   WorkforceResponse,
   ComplianceResponse,
   VisitorsDetailResponse,
@@ -129,6 +130,21 @@ export async function fetchPPMDrill(params: PPMDrillParams = {} as PPMDrillParam
   const baseParams = buildParams(params);
   if (params.category) baseParams['category'] = params.category;
   const response = await axiosInstance.get('/api/v1/grouped_dashboard/ppm_drill.json', {
+    params: baseParams,
+  });
+  return response.data;
+}
+
+export interface SoftServicesDrillParams extends ApiParams {
+  status?: string;
+  category?: string;
+}
+
+export async function fetchSoftServicesDrill(params: SoftServicesDrillParams = {}): Promise<SoftServicesDrillResponse> {
+  const baseParams = buildParams(params);
+  if (params.status) baseParams['status'] = params.status;
+  if (params.category) baseParams['category'] = params.category;
+  const response = await axiosInstance.get('/api/v1/grouped_dashboard/soft_services_drill.json', {
     params: baseParams,
   });
   return response.data;
