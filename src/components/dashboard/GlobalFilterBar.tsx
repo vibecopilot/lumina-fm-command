@@ -115,28 +115,64 @@ export function GlobalFilterBar({ theme: externalTheme, onToggleTheme }: Props) 
   };
 
   // Extract combined Groups
-  const groups = useMemo(() => {
-    const gSet = new Set<string>();
-    apiGroups.forEach(g => g.name && gSet.add(g.name));
-    (sitePerf?.sites || []).forEach(s => {
-      if (s.group && s.group !== '.') gSet.add(s.group.trim());
-    });
-    const list = Array.from(gSet).sort((a, b) =>
-      a === 'Mumbai' ? -1 : b === 'Mumbai' ? 1 : a.localeCompare(b)
-    );
-    return ['All Groups', ...list];
-  }, [apiGroups, sitePerf]);
+ // Extract combined Groups (exclude Mumbai)
+const groups = useMemo(() => {
+  const gSet = new Set<string>();
+
+  apiGroups.forEach((g) => {
+    if (g.name && g.name.trim().toLowerCase() !== 'mumbai') {
+      gSet.add(g.name.trim());
+    }
+  });
+
+  (sitePerf?.sites || []).forEach((s) => {
+    if (
+      s.group &&
+      s.group.trim() !== '.' &&
+      s.group.trim().toLowerCase() !== 'mumbai'
+    ) {
+      gSet.add(s.group.trim());
+    }
+  });
+
+  const list = Array.from(gSet).sort((a, b) =>
+    a.localeCompare(b)
+  );
+
+  return ['All Groups', ...list];
+}, [apiGroups, sitePerf]);
 
   // Extract combined Sites
-  const sites = useMemo(() => {
-    const sMap = new Map<string, { id: string | number; name: string; group?: string }>();
-    apiSites.forEach(s => sMap.set(s.name, { id: s.id, name: s.name, group: s.group_id || undefined }));
-    (sitePerf?.sites || []).forEach(s => {
-      const name = s.name;
-      if (name) sMap.set(name, { id: s.id, name, group: s.group });
-    });
-    return Array.from(sMap.values());
-  }, [apiSites, sitePerf]);
+ const sites = useMemo(() => {
+  const sMap = new Map<
+    string,
+    { id: string | number; name: string; group?: string }
+  >();
+
+  apiSites.forEach((s) => {
+    if (s.name?.trim().toLowerCase() !== 'ho') {
+      sMap.set(s.name, {
+        id: s.id,
+        name: s.name,
+        group: s.group_id || undefined,
+      });
+    }
+  });
+
+  (sitePerf?.sites || []).forEach((s) => {
+    const name = s.name?.trim();
+
+    if (name && name.toLowerCase() !== 'ho') {
+      sMap.set(name, {
+        id: s.id,
+        name,
+        group: s.group,
+      });
+    }
+  });
+
+  return Array.from(sMap.values());
+}, [apiSites, sitePerf]);
 
   // Extract combined Categories
   const categories = useMemo(() => {
