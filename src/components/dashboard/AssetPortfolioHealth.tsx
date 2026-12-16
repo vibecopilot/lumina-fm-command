@@ -116,7 +116,7 @@ export function AssetPortfolioHealth() {
     },
     {
       id: 'maintenance',
-      title: 'Under Maintenance',
+      title: 'BreakDown',
       value: summary.maintenance,
       displayValue: summary.maintenance.toLocaleString(),
       subtitle: 'Active breakdown / repair',
