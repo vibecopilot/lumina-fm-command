@@ -137,6 +137,16 @@ export interface DashboardKPIsResponse {
       currently_inside: number;
       vs_yesterday: number;
     };
+    today?: {
+      checked_in: number;
+      checked_out: number;
+      currently_inside: number;
+    };
+    period?: {
+      checked_in: number;
+      checked_out: number;
+      currently_inside: number;
+    };
     records: any;
   };
   avg_resolution_time: {
@@ -452,6 +462,8 @@ export interface VisitorsDetailResponse {
   };
   period: {
     total: number;
+    checked_in?: number;
+    checked_out?: number;
     avg_duration_minutes: number;
     by_category: {
       category: string;

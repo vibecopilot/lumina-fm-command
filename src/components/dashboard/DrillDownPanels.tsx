@@ -1566,7 +1566,7 @@ export function VisitorDrillPanel() {
         onExport={handleExport}
       />
 
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <div className="grid grid-cols-4 gap-2 mb-4">
         <div
           onClick={() => setSelectedCategory(undefined)}
           className={cn(
@@ -1581,7 +1581,11 @@ export function VisitorDrillPanel() {
           <div className="text-xs text-muted-foreground mb-0.5">Checked in today</div>
           <div className="text-xl font-bold text-healthy">{today.checked_in}</div>
         </div>
-        <div className="bg-critical/10 rounded-lg p-3 border border-transparent">
+        <div className="bg-info/10 rounded-lg p-3 border border-transparent">
+          <div className="text-xs text-muted-foreground mb-0.5">Checked out today</div>
+          <div className="text-xl font-bold text-info">{today.checked_out}</div>
+        </div>
+        <div className="bg-warning/10 rounded-lg p-3 border border-transparent">
           <div className="text-xs text-muted-foreground mb-0.5">Inside now</div>
           <div className="text-xl font-bold text-warning">{today.currently_inside}</div>
         </div>

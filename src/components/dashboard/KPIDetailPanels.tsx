@@ -1420,7 +1420,7 @@ export function VisitorsTodayPanel() {
   if (!data) return <p className="text-sm text-muted-foreground">Failed to load visitors data</p>;
 
   const today = data.today ?? { checked_in: 0, checked_out: 0, currently_inside: 0 };
-  const period = data.period ?? { total: 0, avg_duration_minutes: 0, by_category: [] };
+  const period = data.period ?? { total: 0, checked_in: 0, checked_out: 0, avg_duration_minutes: 0, by_category: [] };
 
   return (
     <div>
@@ -1476,7 +1476,9 @@ export function VisitorsTodayPanel() {
 
         <TabsContent value="period" className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
-            <StatCard label="Period Total" value={period.total} />
+            <StatCard label="Checked In" value={period.checked_in} color="text-healthy" />
+            <StatCard label="Checked Out" value={period.checked_out} color="text-info" />
+            <StatCard label="Period Visits" value={period.total} />
             <StatCard
               label="Avg Duration"
               value={`${period.avg_duration_minutes}m`}
@@ -1492,6 +1494,10 @@ export function VisitorsTodayPanel() {
             <div className="flex justify-between text-xs">
               <span className="text-muted-foreground">Total visits this period</span>
               <span className="font-medium">{period.total}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Checked in / checked out</span>
+              <span className="font-medium">{period.checked_in} / {period.checked_out}</span>
             </div>
           </div>
         </TabsContent>
