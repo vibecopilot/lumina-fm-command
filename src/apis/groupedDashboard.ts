@@ -27,6 +27,9 @@ function buildParams(params: ApiParams): Record<string, string | string[]> {
   if (params.site_ids?.length) {
     query['site_ids[]'] = params.site_ids.map(String);
   }
+  if (params.group_id != null) {
+    query['group_id'] = String(params.group_id);
+  }
   if (params.company_id != null) {
     query['company_id'] = String(params.company_id);
   }

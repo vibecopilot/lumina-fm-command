@@ -100,6 +100,7 @@ function filtersToApiParams(
   };
 
   if (role) params.role = role;
+  if (filters.group_id) params.group_id = filters.group_id;
   if (filters.site_id) params.site_id = filters.site_id;
   if (filters.category_id) params.category_id = filters.category_id;
   if (filters.vendor_id) params.vendor_id = filters.vendor_id;
