@@ -5,6 +5,7 @@ export type DashboardRole = 'ceo' | 'fm_head' | 'ops';
 export interface ApiParams {
   site_id?: string | number;
   site_ids?: (string | number)[];
+  group_id?: string | number;
   company_id?: string | number;
   category_id?: string | number;
   vendor_id?: string | number;
