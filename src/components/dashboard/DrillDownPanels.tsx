@@ -769,12 +769,23 @@ export function TicketDrillPanel() {
   if (isPending) return <Skeleton className="h-64" />;
   if (!data) return <p className="text-sm text-muted-foreground p-6">No service desk data</p>;
 
-  const withinSla = filteredTickets.filter((t: any) => (t.sla_status || '').toLowerCase().includes('within')).length;
-  const atRisk = filteredTickets.filter((t: any) => (t.sla_status || '').toLowerCase().includes('risk')).length;
-  const breached = filteredTickets.filter((t: any) => (t.sla_status || '').toLowerCase().includes('breach')).length;
-  const total = filteredTickets.length;
-  const slaRate = total > 0 ? (withinSla / total) * 100 : (data.sla_status?.sla_percentage ?? 0);
+const isFiltered =
+  (!!selectedCategory && selectedCategory !== 'all') ||
+  (!!selectedStatus && selectedStatus !== 'all') ||
+  searchQuery.trim() !== '';
 
+const countSla = (key: string) =>
+  filteredTickets.filter((t: any) => (t.sla_status || '').toLowerCase().includes(key)).length;
+
+// No filter: use server totals. Filtered: count the visible list.
+const total = isFiltered ? filteredTickets.length : (data.summary?.total ?? filteredTickets.length);
+const withinSla = isFiltered ? countSla('within') : (data.sla_status?.within_sla ?? countSla('within'));
+const atRisk = isFiltered ? countSla('risk') : (data.sla_status?.at_risk ?? countSla('risk'));
+const breached = isFiltered ? countSla('breach') : (data.sla_status?.breached ?? countSla('breach'));
+
+const slaRate = !isFiltered && data.sla_status?.sla_percentage != null
+  ? data.sla_status.sla_percentage
+  : total > 0 ? (withinSla / total) * 100 : 0;
   const titleText = selectedCategory
     ? `Service Desk — Category: ${selectedCategory}`
     : selectedStatus

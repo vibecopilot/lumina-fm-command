@@ -391,26 +391,101 @@ function DrillDownTicket({ ticket, onBack }: { ticket: Record<string, unknown>; 
   );
 }
 
+type SoftServiceRecord = {
+  id: number;
+  service_name: string;
+  asset_number: string | null;
+  checklist: string | null;
+  location: string | null;
+  status: string;
+  start_time: string | null;
+  end_time: string | null;
+  site_name: string | null;
+};
+
+const formatDateTime = (value: string | null) =>
+  value ? new Date(value).toLocaleString('en-IN') : '-';
+
 // ─── PPM COMPLIANCE PANEL ────────────────────────────────────────────────────
 
 export function PPMCompliancePanel() {
   const { filters } = useDashboard();
   const { data, isPending, dataUpdatedAt, refetch, isFetching } = usePPMOperations(filters);
   const [drillCategory, setDrillCategory] = useState<Record<string, unknown> | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
 
   const lastUpdated = dataUpdatedAt ? new Date(dataUpdatedAt) : null;
 
+  const softRecords: SoftServiceRecord[] =
+  (data?.soft_services as { records?: SoftServiceRecord[] } | undefined)?.records ?? [];
+
   const handleExport = () => {
     if (!data) return;
-    exportToCSV(
-      data.ppm.by_category.map(r => ({
-        category: r.category,
-        total: r.total,
-        completed: r.completed,
-        completion_pct: r.completion_percentage,
+
+    const summaryRow = (s: {
+      total: number;
+      completed: number;
+      pending: number;
+      overdue: number;
+      completion_percentage: number;
+    }) => ({
+      total: s.total,
+      completed: s.completed,
+      pending: s.pending,
+      overdue: s.overdue,
+      completion_pct: s.completion_percentage,
+    });
+
+  if (activeTab === 'soft') {
+  const s = data.soft_services;
+
+  exportToXLSX({
+    summary: {
+      'Report Name': 'Soft Services Compliance',
+      'Total': s.total,
+      'Completed': s.completed,
+      'Pending': s.pending,
+      'Overdue': s.overdue,
+      // 'Completion %': `${s.completion_percentage}%`,
+      'Exported At': new Date().toLocaleString('en-IN'),
+    },
+    sheets: [{
+      name: 'Soft Services',
+      data: softRecords.map((r, i) => ({
+        'S.No': i + 1,
+        'Service Name': r.service_name,
+        'Asset Number': r.asset_number ?? '-',
+        'Checklist': r.checklist ?? '-',
+        'Location': r.location ?? '-',
+        'Site': r.site_name ?? '-',
+        'Status': r.status,
+        'Start Time': formatDateTime(r.start_time),
+        'End Time': formatDateTime(r.end_time),
       })),
-      'ppm_compliance'
-    );
+    }],
+    filename: 'soft_services_compliance',
+  });
+  return;
+}
+
+    if (activeTab === 'category') {
+      const rows = drillCategory
+        ? data.ppm.by_category.filter(r => r.category === drillCategory.category)
+        : data.ppm.by_category;
+
+      exportToCSV(
+        rows.map(r => ({
+          category: r.category,
+          total: r.total,
+          completed: r.completed,
+          completion_pct: r.completion_percentage,
+        })),
+        'ppm_compliance_by_category'
+      );
+      return;
+    }
+
+    exportToCSV([summaryRow(data.ppm)], 'ppm_compliance_overview');
   };
 
   const statusData = useMemo(() => {
@@ -439,7 +514,7 @@ export function PPMCompliancePanel() {
       {drillCategory ? (
         <DrillDownCategory category={drillCategory} onBack={() => setDrillCategory(null)} type="PPM" />
       ) : (
-        <Tabs defaultValue="overview">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="w-full mb-4 text-white" style={{ background: 'linear-gradient(90deg, #8f53a1 0%, #f47920 100%)', }}>
             <TabsTrigger value="overview" className="flex-1 text-xs">Overview</TabsTrigger>
             <TabsTrigger value="category" className="flex-1 text-xs">By Category</TabsTrigger>
@@ -541,6 +616,42 @@ export function PPMCompliancePanel() {
               </div>
             </div>
           </TabsContent>
+          <SectionTitle>Soft Service Records ({softRecords.length})</SectionTitle>
+{softRecords.length > 0 ? (
+  <div className="border rounded-lg overflow-auto max-h-96">
+    <table className="w-full text-xs">
+      <thead className="text-white sticky top-0" style={{ background: 'linear-gradient(90deg, #8f53a1 0%, #f47920 100%)' }}>
+        <tr>
+          <th className="text-left p-2 font-medium">Service</th>
+          <th className="text-left p-2 font-medium">Location</th>
+          <th className="text-left p-2 font-medium">Start Time</th>
+          <th className="text-right p-2 font-medium">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {softRecords.map((r) => (
+          <tr key={r.id} className="border-t hover:bg-muted/20">
+            <td className="p-2">
+              <div className="font-medium">{r.service_name}</div>
+              <div className="text-muted-foreground">{r.asset_number}</div>
+            </td>
+            <td className="p-2">{r.location ?? '-'}</td>
+            <td className="p-2 whitespace-nowrap">{formatDateTime(r.start_time)}</td>
+            <td className={cn('p-2 text-right font-medium capitalize',
+              r.status === 'completed' && 'text-healthy',
+              r.status === 'overdue' && 'text-critical',
+              r.status === 'pending' && 'text-warning',
+            )}>
+              {r.status}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+) : (
+  <p className="text-sm text-muted-foreground text-center py-8">No soft service records</p>
+)}
         </Tabs>
       )}
     </div>
@@ -623,7 +734,7 @@ export function AssetHealthPanel() {
         onRefresh={() => refetch()}
         isRefreshing={isFetching}
         onExport={handleExport}
-        exportLabel="Export Critical"
+exportLabel={activeTab === 'soft' ? 'Export Excel' : 'Export CSV'}
       />
 
       {drillAsset ? (
